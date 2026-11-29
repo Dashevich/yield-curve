@@ -215,5 +215,11 @@ def build():
     print("PDF:", out)
 
 
+def build_full():
+    """Полная версия в новой структуре (общий код с краткой — build_report_short.build)."""
+    import build_report_short as S
+    S.build(full=True)
+
+
 if __name__ == "__main__":
-    build()
+    build_full()

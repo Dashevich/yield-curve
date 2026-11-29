@@ -26,8 +26,9 @@ python report.py                   # results/summary.md, results/numbers.json, r
 python events.py                   # заседания ЦБ и настоящий спред -> results/events.json
 python download_intraday.py        # ~25 мин; 10-минутные свечи по выбранным дням (тоже через ISS_BASE)
 python intraday.py                 # ~1 мин; внутридневные кривые -> results/intraday.json
+python next_day.py --loo           # ~30 мин; перенос кривой на следующий день и риск-метрики -> results/next_day.json
 python docs/build_explainer.py     # docs/Объяснение_проекта.pdf
-python docs/build_report.py        # docs/Предварительный_отчет.pdf (для преподавателя)
+python docs/build_report.py        # docs/Предварительный_отчет.pdf (полная версия; та же структура, что у краткой)
 python docs/build_report_short.py  # docs/Предварительный_отчет_кратко.pdf
 ```
 

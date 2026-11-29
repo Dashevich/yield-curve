@@ -130,6 +130,72 @@ def ols_hac(y, X, lag=10, cluster=None):
 
 
 # ---------------------------------------------------------------- отчёт
+def regime_labels(mkt, q_hi=0.8, dd_hi=-0.07, q_lo=0.5, dd_lo=-0.03, realtime=False, min_hist=60):
+    """Метки режимов. realtime=True — пороги-квантили только по ПРОШЛЫМ дням (расширяющееся окно)."""
+    v, dd = mkt.vol20_bp, mkt.drawdown
+    if realtime:
+        hi = v.expanding(min_periods=min_hist).quantile(q_hi).shift(1)
+        lo = v.expanding(min_periods=min_hist).quantile(q_lo).shift(1)
+    else:
+        hi, lo = v.quantile(q_hi), v.quantile(q_lo)
+    lab = np.where((v >= hi) | (dd <= dd_hi), "Стресс", np.where((v <= lo) & (dd > dd_lo), "Спокойно", "Обычно"))
+    lab = pd.Series(lab, index=mkt.index)
+    if realtime:
+        lab[hi.isna()] = np.nan
+    return lab
+
+
+def extras(errs, sse, mkt, out):
+    """Числа для отчёта, которые раньше считались вручную, и проверка устойчивости к определению режимов."""
+    reg = mkt.regime
+    # ошибка КБД на тех же выпусках (в выборке) по режимам
+    k = errs[errs.method == "kbd"]
+    NUM["kbd_regime"] = {r: rmse(k[k.regime == r].err_bp) for r in REGIMES}
+    NUM["vol_lo"] = float(mkt.vol20_bp.quantile(0.5))
+    # устойчивость индивидуальных отклонений выпусков (NS, в выборке)
+    pv = errs[errs.method == "ns"].pivot_table(index="date", columns="secid", values="err_bp").sort_index().values
+    pers = {}
+    for L in (1, 5, 20, 60):
+        a, b = pv[L:].ravel(), pv[:-L].ravel()
+        ok = ~np.isnan(a) & ~np.isnan(b)
+        pers[str(L)] = float(np.corrcoef(a[ok], b[ok])[0, 1])
+    NUM["resid_persist"] = pers
+
+    # чувствительность выводов к определению режимов
+    variants = {"Базовое (80-й перц., 7%)": {}, "Стресс: 70-й перц.": {"q_hi": 0.7}, "Стресс: 90-й перц.": {"q_hi": 0.9},
+                "Просадка 5%": {"dd_hi": -0.05}, "Просадка 10%": {"dd_hi": -0.10},
+                "Пороги в реальном времени": {"realtime": True}}
+    res = {}
+    for name, kw in variants.items():
+        lab = regime_labels(mkt, **kw)
+        s = sse.assign(rg=sse.date.map(lab)).dropna(subset=["rg"])
+        row = {"days": {r: int((lab == r).sum()) for r in REGIMES},
+               "agree": float((lab.dropna() == reg.reindex(lab.dropna().index)).mean())}
+        for m in ("bootstrap", "ns", "spline"):
+            g = s[(s.method == m) & (s.rg == "Стресс")]
+            row[m] = float(np.sqrt(g.sse.sum() / g.n.sum()))
+        a = s[(s.method == "ns") & (s.rg == "Стресс")].set_index("date").sort_index()
+        b = s[(s.method == "bootstrap") & (s.rg == "Стресс")].set_index("date").reindex(a.index)
+        rng = np.random.default_rng(2); T = len(a); nb = int(np.ceil(T / 10)); bs = []
+        for _ in range(2000):
+            st_ = rng.integers(0, max(T - 9, 1), nb)
+            idx = np.concatenate([np.arange(x, min(x + 10, T)) for x in st_])[:T]
+            bs.append(np.sqrt(a.sse.values[idx].sum() / a.n.values[idx].sum())
+                      - np.sqrt(b.sse.values[idx].sum() / b.n.values[idx].sum()))
+        row["ns_boot_stress"] = [row["ns"] - row["bootstrap"], *np.percentile(bs, [5, 95]).tolist()]
+        best = {r: min(("ns", "spline", "ns_fix", "svensson", "ns_robust", "bootstrap"),
+                       key=lambda m: s[(s.method == m) & (s.rg == r)].sse.sum() / max(s[(s.method == m) & (s.rg == r)].n.sum(), 1))
+                for r in REGIMES}
+        row["best"] = best
+        res[name] = row
+    NUM["regime_sens"] = res
+    t = pd.DataFrame({n: {"Стресс-дней": r["days"]["Стресс"], "Совпадение с базовым": f"{r['agree']:.0%}",
+                          "Бутстрэп": round(r["bootstrap"], 1), "NS": round(r["ns"], 1), "Сплайн": round(r["spline"], 1),
+                          "NS − бутстрэп [90%]": "{:.1f} [{:.1f}; {:.1f}]".format(*r["ns_boot_stress"]),
+                          "Лучший в стресс": NAMES[r["best"]["Стресс"]]} for n, r in res.items()}).T
+    out += ["### 1c. Чувствительность к определению стресса (RMSE вне выборки в стресс, б.п.)", "", md(t, "{}"), ""]
+
+
 def main():
     daily, curves, errs, loo = (rd(n) for n in ("daily_fit", "curves", "bond_errors", "loo_errors"))
     drop, scen, noise = (rd(n) for n in ("sparsity", "scenarios", "noise"))
@@ -244,12 +310,26 @@ def main():
                 bs.append(np.sqrt(sa.sse.values[idx].sum() / sa.n.values[idx].sum())
                           - np.sqrt(sb.sse.values[idx].sum() / sb.n.values[idx].sum()))
             lo, hi = np.percentile(bs, [5, 95])
+            bs = np.asarray(bs)
+            pv = float(min(1.0, 2 * min((bs <= 0).mean(), (bs >= 0).mean())))  # двусторонний бутстрэп p
+            NUM.setdefault("pairs_p", {})[f"{a}|{b}|{r}"] = [pv]
             verdict = "лучше" if hi < 0 else ("хуже" if lo > 0 else "неразличимо")
             rows.append({"Сравнение": f"{NAMES[a]} − {NAMES[b]}", "Режим": r, "Разница, б.п.": diff,
                          "90% интервал": f"[{lo:.1f}; {hi:.1f}]", "Вывод": verdict})
             NUM.setdefault("pairs", []).append([a, b, r, round(diff, 1), round(lo, 1), round(hi, 1), verdict])
+    # поправка Холма на множественные сравнения (все пары × режимы)
+    pp = NUM["pairs_p"]
+    keys = sorted(pp, key=lambda k: pp[k][0])
+    run, mtot = 0.0, len(keys)
+    for i, k in enumerate(keys):
+        run = max(run, min(1.0, (mtot - i) * pp[k][0]))
+        pp[k].append(run)
+    for row, pr_ in zip(rows, NUM["pairs"]):
+        row["p (Холм)"] = f"{pp[f'{pr_[0]}|{pr_[1]}|{pr_[2]}'][1]:.3f}"
     t = pd.DataFrame(rows).set_index("Сравнение")
     out += ["### 1b''. Значима ли разница? (минус — первый метод точнее)", "", md(t), ""]
+
+    extras(errs, sse, mkt, out)
 
     # короткий конец подробно (NS): откуда большая ошибка до 3 лет
     ln = loo[loo.method == "ns"].copy()
