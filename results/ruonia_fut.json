@@ -1,0 +1,19 @@
+{
+ "monthly": {
+  "contracts": 33,
+  "first_date": "2023-10-02",
+  "rows": 7631,
+  "traded_days": 0,
+  "volume": 0.0,
+  "oi_max": 0.0
+ },
+ "quarterly": {
+  "contracts": 6,
+  "first_date": "2026-05-19",
+  "rows": 560,
+  "traded_days": 57,
+  "volume": 2949.0,
+  "oi_max": 2030.0
+ },
+ "bond_days": 721
+}

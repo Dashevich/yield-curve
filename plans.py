@@ -281,7 +281,54 @@ def noise_real():
     return out
 
 
+def plot():
+    """Рис. fig_plans.png: три доработки на одном рисунке (по results/plans.json)."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    P = json.load(open(os.path.join(OUT, "plans.json"), encoding="utf-8"))
+    ink, rust, grey = "#14213D", "#B4501F", "#9AA3AE"
+    fig, ax = plt.subplots(1, 3, figsize=(15, 4.4))
+    cj = os.path.join(OUT, "coupon_joint.json")  # python coupon_joint.py — купон вместе с кривой
+    if os.path.exists(cj):
+        b, lab0 = json.load(open(cj, encoding="utf-8"))["bucket"], "NS + купон (вместе с кривой)"
+    else:
+        b, lab0 = P["coupon"]["res"]["ns"]["bucket"], "NS + поправка на купон"
+    k = list(b)
+    x = np.arange(len(k))
+    ax[0].bar(x - 0.2, [b[i][0] for i in k], 0.38, color=grey, label="NS")
+    ax[0].bar(x + 0.2, [b[i][1] for i in k], 0.38, color=ink, label=lab0)
+    ax[0].set_xticks(x, k)
+    ax[0].set_title("а) Эффект купона: ошибка по срокам")
+    mb = P["money"]["bucket"]
+    lab = {"(0.0, 0.5]": "до 0,5 г.", "(0.5, 1.0]": "0,5–1 г.", "(1.0, 2.0]": "1–2 г."}
+    k = list(mb)
+    x = np.arange(len(k))
+    ax[1].bar(x - 0.27, [mb[i]["ns"] for i in k], 0.26, color=grey, label="NS")
+    ax[1].bar(x, [mb[i]["ns_rusfar"] for i in k], 0.26, color=ink, label="+ RUSFAR с поправкой на спред")
+    ax[1].bar(x + 0.27, [mb[i]["ns_rusfar_raw"] for i in k], 0.26, color=rust, label="+ RUSFAR без поправки")
+    ax[1].set_xticks(x, [lab.get(i, i) for i in k])
+    ax[1].set_title("б) Короткий конец и денежный рынок")
+    nz = P["noise"]
+    m = ["bootstrap", "ns", "spline"]
+    x = np.arange(len(m))
+    ax[2].bar(x - 0.2, [nz["cs"][i]["Стресс"]["curve"] for i in m], 0.38, color=grey, label="оценка спреда (Корвин–Шульц)")
+    ax[2].bar(x + 0.2, [nz["real"][i]["Стресс"]["curve"] for i in m], 0.38, color=ink, label="фактический bid/ask")
+    ax[2].set_xticks(x, ["Бутстрэп", "NS", "Сплайн"])
+    ax[2].set_title("в) Шум цен в стресс: сдвиг кривой")
+    for a, yl in zip(ax, ["RMSE вне выборки, б.п.", "RMSE вне выборки, б.п.", "средний сдвиг 1–15 лет, б.п."]):
+        a.set_ylabel(yl)
+        a.legend(frameon=False, fontsize=9)
+        a.spines[["top", "right"]].set_visible(False)
+        a.grid(axis="y", color="#E5E5E5", lw=0.8)
+        a.set_axisbelow(True)
+    fig.tight_layout()
+    fig.savefig(os.path.join(OUT, "fig_plans.png"), dpi=160)
+
+
 def main():
+    if "--plot" in sys.argv:
+        return plot()
     mkt = pd.read_csv(os.path.join(OUT, "market.csv"), parse_dates=["date"], encoding="utf-8-sig").set_index("date")
     res = {}
     print("A. купон и ликвидность ...", flush=True)
@@ -295,6 +342,7 @@ def main():
     res["noise"] = noise_real()
     print(json.dumps({k: res["noise"][k] for k in ("real", "cs")}, ensure_ascii=False)[:800], flush=True)
     json.dump(res, open(os.path.join(OUT, "plans.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    plot()
 
 
 if __name__ == "__main__":

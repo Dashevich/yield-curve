@@ -29,8 +29,12 @@ python intraday.py                 # ~1 мин; внутридневные кр�
 python next_day.py --loo           # ~30 мин; перенос кривой на следующий день и риск-метрики -> results/next_day.json
 python download_rusfar.py          # ставки RUSFAR (денежный рынок) -> data/raw/rusfar.csv
 python plans.py                    # ~15 мин; купон/ликвидность, RUSFAR, шум с реальным спредом -> results/plans.json
+python coupon_joint.py --tune      # ~5 мин; выбор формы эффекта купона и штрафа на 2024 H1
+python coupon_joint.py             # ~15 мин; NS + купонный фактор, оценка вместе с кривой -> results/coupon_joint.json
+python download_ruonia_fut.py      # фьючерсы на RUONIA (ликвидность) -> data/raw/ruonia_fut.csv, results/ruonia_fut.json
 python docs/build_explainer.py     # docs/Объяснение_проекта.pdf
 python docs/build_report.py        # docs/Предварительный_отчет.pdf (полная версия; та же структура, что у краткой)
+python docs/build_slides.py        # docs/Презентация.pdf + Текст_доклада.md (текст к каждому слайду)
 python docs/build_report_short.py  # docs/Предварительный_отчет_кратко.pdf
 ```
 
