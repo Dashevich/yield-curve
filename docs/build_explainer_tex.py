@@ -30,7 +30,7 @@ PRE = r"""\documentclass[11pt,a4paper]{article}
 \usepackage[hidelinks]{hyperref}
 \setlist{nosep,leftmargin=1.5em}
 \setlength{\parskip}{3pt}
-\linespread{1.06}
+\linespread{1.06}\emergencystretch=2em
 \newcommand{\q}[1]{\par\medskip\noindent\textbf{В: #1}\par\noindent}
 \newcommand{\RMSE}{\mathrm{RMSE}}
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
@@ -70,6 +70,7 @@ def build():
     def bl(key):  # интервал разности при блоках 5/10/20
         return "; ".join(f"[{f1(ci_[f'{key}|{L}'][0])}; {f1(ci_[f'{key}|{L}'][1])}]" for L in (5, 10, 20))
 
+    a(X.simple(V))
     # ================================================================ 0
     a(rf"""\section{{Проект за одну минуту}}
 \begin{{itemize}}
