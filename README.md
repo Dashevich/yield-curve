@@ -32,10 +32,12 @@ python plans.py                    # ~15 мин; купон/ликвидност
 python coupon_joint.py --tune      # ~5 мин; выбор формы эффекта купона и штрафа на 2024 H1
 python coupon_joint.py             # ~15 мин; NS + купонный фактор, оценка вместе с кривой -> results/coupon_joint.json
 python download_ruonia_fut.py      # фьючерсы на RUONIA (ликвидность) -> data/raw/ruonia_fut.csv, results/ruonia_fut.json
-python docs/build_explainer.py     # docs/Объяснение_проекта.pdf
-python docs/build_report.py        # docs/Предварительный_отчет.pdf (полная версия; та же структура, что у краткой)
-python docs/build_slides.py        # docs/Презентация.pdf + Текст_доклада.md (текст к каждому слайду)
-python docs/build_report_short.py  # docs/Предварительный_отчет_кратко.pdf
+python block_sens.py                # чувствительность к длине блока бутстрэпа -> results/block_sens.json
+python docs/build_report_tex.py     # docs/Итоговый_отчет.tex
+python docs/build_slides_tex.py     # docs/Презентация.tex + Текст_доклада.md (текст к слайдам, роли)
+python docs/build_explainer_tex.py  # docs/Объяснение_проекта.tex (объяснение, гиперпараметры, вопросы)
+tectonic -X compile docs/<файл>.tex # PDF (или xelatex/pdflatex)
+python docs/build_report.py         # архив прошлого этапа: docs/Предварительный_отчет.pdf
 ```
 
-Итоговые таблицы — `results/summary.md`, объяснение «с нуля» — `docs/Объяснение_проекта.pdf`.
+Итоговые таблицы — `results/summary.md`, итоговый отчёт — `docs/Итоговый_отчет.pdf`, объяснение и подготовка к защите — `docs/Объяснение_проекта.pdf`.
